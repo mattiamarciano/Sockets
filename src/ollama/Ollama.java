@@ -12,7 +12,7 @@ package ollama;
  * the way modern AI systems work.
  *
  * Of course, I don't have a whole datacenter to replicate what big companies do.
- * However, after experimenting with ollama.Ollama (a service that lets you download and run
+ * However, after experimenting with Ollama (a service that lets you download and run
  * different AI models directly on your own machine), I was able to generate answers
  * with Artificial Intelligence locally, without depending on external services.
  * So I wanted to replicate what happens when a user sends a request to a
@@ -23,7 +23,7 @@ package ollama;
  * CLIENT ---> SERVER ---> LOCAL AI (OLLAMA)
  *
  * The client and the server communicate through a TCP socket, while the server and
- * the AI exchange data through the ollama.Ollama API, which listens on port 11434 of the
+ * the AI exchange data through the Ollama API, which listens on port 11434 of the
  * machine running the process, using the HTTP POST method.
  * In a graphical way:
  *
@@ -33,7 +33,7 @@ package ollama;
  * CLIENT --> PROMPT --> SERVER --> PROMPT --> OLLAMA
  * CLIENT -> TCP SOCKET -> PROMPT -> TCP SOCKET -> SERVER -> PROMPT (HTTP POST on port 11434, JSON format) -> OLLAMA
  *
- * ollama.Ollama replies to the POST request with a JSON object containing several fields, such as:
+ * Ollama replies to the POST request with a JSON object containing several fields, such as:
  * - the model used
  * - the actual response
  * - the creation timestamp
@@ -69,7 +69,7 @@ package ollama;
  * - Ports
  * - URIs and URLs
  * - Data formats such as JSON, used to make different systems communicate
- * - Client - server architecture and how to make different system communicate
+ * - Client - server architecture and how to make different systems communicate
  */
 
 import java.io.IOException;
@@ -81,15 +81,15 @@ import java.net.http.HttpResponse;
 import java.time.Duration;
 
 /*
- * Sends a prompt to ollama.Ollama (running on this computer, port 11434)
+ * Sends a prompt to Ollama (running on this computer, port 11434)
  * and returns the model's answer.
  */
 public class Ollama {
-    private final int port;              // Port of the ollama.Ollama API.
+    private final int port;              // Port of the Ollama API.
     private HttpClient httpClient;       // Used to send the HTTP requests.
     private String model;                // Model that generates the answers.
     private int timeoutInMinutes;        // Maximum time to wait for an answer.
-    private int connectTimeoutInSeconds;
+    private int connectTimeoutInSeconds;//maximum time to wait for a connection to the api
 
 
 
@@ -100,9 +100,9 @@ public class Ollama {
     *
     *
     * the constructor that doesn't require any parameters sets the default model to
-    * gemma4 and timeouts to 5 minutes and 5 seconds, this function uses another
-    * constructor that requires only the model requested and since it throws an
-    * exception in case the model isn't found or corrent, we must declare it in the
+    * gemma4 and timeouts to 5 minutes and 5 seconds, this function (like the one that
+    * requires only the model) uses the complete constructor and since it throws an
+    * exception in case the model isn't found or correct, we must declare it in the
     * function creation
     * */
     public Ollama() throws ModelNotFoundException {
@@ -141,7 +141,7 @@ public class Ollama {
     * */
     private HttpClient buildHttpClient() {
         return HttpClient.newBuilder()
-                // Gives up if the connection can't be opened (e.g. ollama.Ollama is off).
+                // Gives up if the connection can't be opened (e.g. Ollama is off).
                 .connectTimeout(Duration.ofSeconds(this.connectTimeoutInSeconds))
                 .build();
     }
@@ -179,15 +179,24 @@ public class Ollama {
     }
 
     /*
-     * Sends the prompt to ollama.Ollama and returns the generated answer.
-     * The returned text still contains JSON escape sequences (e.g. \n, \", è),
+     * Sends the prompt to Ollama and returns the generated answer.
+     * The returned text still contains JSON escape sequences (e.g. \n, \"),
      * because the response is extracted with simple string manipulation.
      */
     public String generateAnswer(String prompt) {
+        /*
+        * before building the json the prompt is cleaned: double quotes become
+        * single quotes so the meaning of the sentence stays almost the same, while
+        * backslashes and control characters (tab, \r, \n) are removed because they
+        * would break the json string and ollama would reply with HTTP 400,
+        * the only loss is that a prompt with a backslash (like C:\Users) arrives changed
+        * */
+        prompt = prompt.replace('"', '\'').replaceAll("[\\\\\\p{Cntrl}]", "");
+
         try {
             /*
-             * JSON body sent to ollama.Ollama. "stream": false means the whole answer
-             * is returned at once instead of word by word while 'think' means that
+             * JSON body sent to Ollama. "stream": false means the whole answer
+             * is returned at once instead of word by word while "think": false means that
              * ollama replies only with the answer and not with the whole reasoning behind it
              *
              * with 'think' set to default true:
@@ -211,9 +220,9 @@ public class Ollama {
              *
              *
              * The JSON is built with String.formatted(), inserting the model and the prompt.
-             * This breaks the JSON if the prompt contains double quotes, line breaks or
-             * backslashes, because they are not escaped. For a basic implementation of
-             * the project this is acceptable.
+             * Double quotes, line breaks and backslashes would break the JSON because
+             * they are not escaped, that's why the prompt is cleaned at the start of
+             * this method.
              */
             var json = """
                     {
@@ -225,9 +234,9 @@ public class Ollama {
                     """.formatted(this.model, prompt);
 
             var request = HttpRequest.newBuilder()
-                    // Address of the ollama.Ollama API "generate" endpoint on port 11434.
+                    // Address of the Ollama API "generate" endpoint on port 11434.
                     .uri(URI.create("http://localhost:" + this.port + "/api/generate"))
-                    // The Content-Type header tells ollama.Ollama the format of the data we are sending (JSON).
+                    // The Content-Type header tells Ollama the format of the data we are sending (JSON).
                     .header("Content-Type", "application/json")
                     // Some models can take a long time to answer,
                     // so a 5-minute timeout helps with complex prompts.
@@ -300,11 +309,11 @@ public class Ollama {
 
         /*
          * Exception handling for the errors that can occur while using the service:
-         * ollama.Ollama not reachable, interrupted request, other network errors
+         * Ollama not reachable, interrupted request, other network errors
          * and invalid URL. Each case prints an error message.
          */
-        } catch (ConnectException e) { // ollama.Ollama is not running or is not reachable.
-            System.out.println("ollama.Ollama is not running or is not reachable.");
+        } catch (ConnectException e) { // Ollama is not running or is not reachable.
+            System.out.println("Ollama is not running or is not reachable.");
         } catch (InterruptedException e) { // The thread was interrupted while waiting.
             Thread.currentThread().interrupt();
             System.out.println("Request interrupted.");
