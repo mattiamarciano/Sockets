@@ -5,7 +5,7 @@ package server;
 * DATE: 12/12/2026
 * CLASS: 5Ei
 *
-* this class is responsable for the single request elaboration and sending of the responses,
+* this class is responsible for reading the requests of a single client and sending back the responses
 *
 *
 *
@@ -23,6 +23,11 @@ import java.nio.charset.StandardCharsets;
 
 public class RequestHandler {
     public static void handle(Socket s) throws Exception {
+        /*
+        * try-with-resources closes the socket automatically when the client
+        * disconnects or an error occurs, every client has its own Ollama object
+        * so changing the model doesn't change it for the other clients
+        * */
         try (s) {
             var ollama = new Ollama();
             var fromClient = new BufferedReader(new InputStreamReader(s.getInputStream(), StandardCharsets.UTF_8));
@@ -30,6 +35,11 @@ public class RequestHandler {
 
             String request;
 
+            /*
+            * the server reads one request (one line) at a time until the client sends EXIT
+            * or closes the connection (readLine() returns null), the command is
+            * recognised by the prefix at the start of the line: MODEL: or CHAT:
+            * */
             while ((request = fromClient.readLine()) != null) {
                 if (request.equals("EXIT"))
                     break;
@@ -49,7 +59,7 @@ public class RequestHandler {
                     var response = ollama.generateAnswer(prompt);
 
                     if (response == null)
-                        response = "Error: unable to get an answer from ollama.Ollama.";
+                        response = "Error: unable to get an answer from Ollama.";
 
                     toClient.write((response + "\n").getBytes(StandardCharsets.UTF_8));
 
